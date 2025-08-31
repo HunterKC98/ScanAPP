@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScanApp - 日期檢查工具</title>
+    <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            color: #333;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(90deg, #2575fc 0%, #6a11cb 100%);
+            color: white;
+            text-align: center;
+            padding: 25px 20px;
+        }
+        
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 25px;
+        }
+        
+        .tabs {
+            display: flex;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 12px;
+            text-align: center;
+            background: #f5f5f5;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+        }
+        
+        .tab.active {
+            background: white;
+            border-bottom: 3px solid #6a11cb;
+            font-weight: 600;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .scan-area {
+            width: 100%;
+            height: 300px;
+            background: #f0f0f0;
+            border: 3px solid #6a11cb;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        #video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        #canvas {
+            display: none;
+        }
+        
+        .scan-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            z-index: 10;
+        }
+        
+        .scan-guide {
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 18px;
+            padding: 0 15px;
+        }
+        
+        .scan-frame {
+            position: absolute;
+            width: 200px;
+            height: 200px;
+            border: 2px solid #2575fc;
+            border-radius: 8px;
+            box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.3);
+            z-index: 5;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 15px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(90deg, #2575fc 0%, #6a11cb 100%);
+            color: white;
+        }
+        
+        .btn-success {
+            background: linear-gradient(90deg, #4CAF50 0%, #2E7D32 100%);
+            color: white;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        
+        .input-group input {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 12px;
+            font-size: 16px;
+        }
+        
+        .input-group input:focus {
+            border-color: #6a11cb;
+            outline: none;
+        }
+        
+        .manual-input-hint {
+            font-size: 14px;
+            color: #666;
+            margin-top: 5px;
+            text-align: center;
+        }
+        
+        .result {
+            margin-top: 25px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 12px;
+            text-align: center;
+            display: none;
+        }
+        
+        .status {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+        
+        .days {
+            font-size: 18px;
+        }
+        
+        .expired {
+            color: #e74c3c;
+        }
+        
+        .today {
+            color: #f39c12;
+        }
+        
+        .future {
+            color: #27ae60;
+        }
+        
+        .error {
+            color: #e74c3c;
+            text-align: center;
+            margin: 15px 0;
+            padding: 12px;
+            background: #ffeaea;
+            border-radius: 8px;
+            display: none;
+        }
+        
+        .history-item {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .history-date {
+            font-weight: 500;
+        }
+        
+        .history-status {
+            font-weight: 700;
+        }
+        
+        .history-expired {
+            color: #e74c3c;
+        }
+        
+        .history-today {
+            color: #f39c12;
+        }
+        
+        .history-future {
+            color: #27ae60;
+        }
+        
+        .permission-help {
+            margin-top: 15px;
+            padding: 15px;
+            background: #fff8e1;
+            border-radius: 8px;
+            border-left: 4px solid #ffc107;
+        }
+        
+        .permission-help details {
+            margin-top: 10px;
+        }
+        
+        .permission-help summary {
+            cursor: pointer;
+            font-weight: 500;
+        }
+        
+        .permission-help ul {
+            padding-left: 20px;
+            margin-top: 10px;
+        }
+        
+        .camera-status {
+            text-align: center;
+            margin: 10px 0;
+            font-weight: 500;
+            color: #6a11cb;
+        }
+        
+        @media (max-width: 600px) {
+            .container {
+                border-radius: 12px;
+            }
+            
+            .header h1 {
+                font-size: 24px;
+            }
+            
+            .scan-area {
+                height: 250px;
+            }
+            
+            .scan-frame {
+                width: 180px;
+                height: 180px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>ScanApp</h1>
+            <p>日期檢查工具</p>
+        </div>
+        
+        <div class="content">
+            <div class="tabs">
+                <div class="tab active" data-tab="scan">掃描模式</div>
+                <div class="tab" data-tab="manual">手動輸入</div>
+                <div class="tab" data-tab="history">歷史記錄</div>
+            </div>
+            
+            <div class="tab-content active" id="scan-tab">
+                <div class="scan-area">
+                    <video id="video" autoplay playsinline></video>
+                    <canvas id="canvas"></canvas>
+                    <div class="scan-frame"></div>
+                    <div class="scan-overlay" id="scan-overlay">
+                        <div class="scan-guide">點擊"啟動相機"開始掃描</div>
+                        <button class="btn btn-success" id="start-camera">
+                            啟動相機
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="camera-status" id="camera-status">相機未啟動</div>
+                
+                <div class="error" id="error-message"></div>
+                
+                <div class="permission-help" id="permission-help" style="display: none;">
+                    <p>需要相機權限</p>
+                    <details>
+                        <summary>如何啟用相機權限？</summary>
+                        <ul>
+                            <li>點擊地址欄左側的相機圖標</li>
+                            <li>選擇"始終允許"此網站使用相機</li>
+                            <li>或檢查瀏覽器設置中的權限設定</li>
+                        </ul>
+                    </details>
+                    <button class="btn btn-primary" id="retry-camera">
+                        重試相機權限
+                    </button>
+                </div>
+            </div>
+            
+            <div class="tab-content" id="manual-tab">
+                <div class="input-group">
+                    <label for="manual-input">輸入日期 (YYYYMMDD格式):</label>
+                    <input type="text" id="manual-input" placeholder="" maxlength="10" inputmode="numeric">
+                    <div class="manual-input-hint">輸入8位數字將自動檢查日期</div>
+                </div>
+                <div class="error" id="manual-error"></div>
+            </div>
+            
+            <div class="tab-content" id="history-tab">
+                <div id="history-list">
+                    <p style="text-align: center; padding: 20px;">暫無歷史記錄</p>
+                </div>
+                <button class="btn btn-primary" id="clear-history">
+                    清除歷史記錄
+                </button>
+            </div>
+            
+            <div class="result" id="result">
+                <div class="status" id="status-text"></div>
+                <div class="days" id="days-text"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 元素引用
+            const tabs = document.querySelectorAll('.tab');
+            const tabContents = document.querySelectorAll('.tab-content');
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            const startCameraBtn = document.getElementById('start-camera');
+            const retryCameraBtn = document.getElementById('retry-camera');
+            const scanOverlay = document.getElementById('scan-overlay');
+            const errorMessage = document.getElementById('error-message');
+            const permissionHelp = document.getElementById('permission-help');
+            const manualInput = document.getElementById('manual-input');
+            const manualError = document.getElementById('manual-error');
+            const resultDiv = document.getElementById('result');
+            const statusText = document.getElementById('status-text');
+            const daysText = document.getElementById('days-text');
+            const historyList = document.getElementById('history-list');
+            const clearHistoryBtn = document.getElementById('clear-history');
+            const cameraStatus = document.getElementById('camera-status');
+            
+            // 狀態變量
+            let stream = null;
+            let cameraActive = false;
+            let scanInterval = null;
+            let lastScannedCode = '';
+            let lastProcessedTime = 0;
+            let resultTimeout = null;
+            let errorTimeout = null;
+            let isShowingError = false;
+            let manualInputTimeout = null;
+            let isInputBlocked = false;
+            let clearInputTimeout = null; // 新增：清除輸入框的計時器
+            const ctx = canvas.getContext('2d');
+            
+            // 清除所有訊息
+            function clearAllMessages() {
+                // 清除結果訊息
+                resultDiv.style.display = 'none';
+                
+                // 清除錯誤訊息
+                errorMessage.style.display = 'none';
+                manualError.style.display = 'none';
+                
+                // 清除計時器
+                if (resultTimeout) {
+                    clearTimeout(resultTimeout);
+                    resultTimeout = null;
+                }
+                if (errorTimeout) {
+                    clearTimeout(errorTimeout);
+                    errorTimeout = null;
+                }
+                if (clearInputTimeout) {
+                    clearTimeout(clearInputTimeout);
+                    clearInputTimeout = null;
+                }
+                
+                isShowingError = false;
+            }
+            
+            // 獲取今天的日期並格式化為YYYYMMDD
+            function getTodayDate() {
+                const today = new Date();
+                const year = today.getFullYear();
+                const month = String(today.getMonth() + 1).padStart(2, '0');
+                const day = String(today.getDate()).padStart(2, '0');
+                return `${year}${month}${day}`;
+            }
+            
+            // 設置輸入框的placeholder為今天的日期
+            function setTodayDatePlaceholder() {
+                const todayDate = getTodayDate();
+                manualInput.placeholder = `例如: ${todayDate}`;
+            }
+            
+            // 檢查是否為閏年
+            function isLeapYear(year) {
+                return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+            }
+            
+            // 檢查日期是否有效（包括閏年檢查）
+            function isValidDate(dateString) {
+                // 檢查是否為8位數字
+                if (!/^\d{8}$/.test(dateString)) {
+                    return { isValid: false, message: '無效的格式' };
+                }
+                
+                const year = parseInt(dateString.substring(0, 4));
+                const month = parseInt(dateString.substring(4, 6));
+                const day = parseInt(dateString.substring(6, 8));
+                
+                // 檢查月份是否有效
+                if (month < 1 || month > 12) {
+                    return { isValid: false, message: '無效的格式' };
+                }
+                
+                // 檢查日期是否有效
+                const daysInMonth = [
+                    31, // January
+                    isLeapYear(year) ? 29 : 28, // February
+                    31, // March
+                    30, // April
+                    31, // May
+                    30, // June
+                    31, // July
+                    31, // August
+                    30, // September
+                    31, // October
+                    30, // November
+                    31  // December
+                ];
+                
+                // 檢查日期是否小於1或大於該月份的天數
+                if (day < 1 || day > daysInMonth[month - 1]) {
+                    return { isValid: false, message: '無效的格式' };
+                }
+                
+                // 檢查年份是否合理（1900-2100之間）
+                if (year < 1900 || year > 2100) {
+                    return { isValid: false, message: '無效的格式' };
+                }
+                
+                return { isValid: true };
+            }
+            
+            // 處理手動輸入
+            function processManualInput() {
+                // 如果輸入被阻塞，直接返回
+                if (isInputBlocked) return;
+                
+                const value = manualInput.value;
+                
+                // 如果輸入為空，直接返回
+                if (!value) return;
+                
+                // 清除所有訊息
+                clearAllMessages();
+                
+                // 如果輸入包含非數字字符，立即清除並顯示錯誤
+                if (value && !/^\d*$/.test(value)) {
+                    manualInput.value = '';
+                    showError(manualError, '無效的格式', true);
+                    return;
+                }
+                
+                // 如果輸入超過9位，截取前9位並立即檢測
+                if (value.length > 9) {
+                    manualInput.value = value.substring(0, 9);
+                    showError(manualError, '無效的格式', true);
+                    return;
+                }
+                
+                // 如果輸入8位數字，進行驗證
+                if (value.length === 8) {
+                    const validation = isValidDate(value);
+                    if (!validation.isValid) {
+                        showError(manualError, validation.message, true);
+                        return;
+                    }
+                    processDate(value, manualError, true);
+                } else {
+                    // 如果输入不是8位数，显示无效格式错误
+                    showError(manualError, '無效的格式', true);
+                }
+            }
+            
+            // 立即檢查輸入長度
+            function checkInputLengthImmediately() {
+                const value = manualInput.value;
+                
+                // 如果輸入超過9位數字，立即提示並清除
+                if (value && value.length > 9) {
+                    // 設置輸入阻塞狀態
+                    isInputBlocked = true;
+                    
+                    // 清除計時器
+                    if (manualInputTimeout) {
+                        clearTimeout(manualInputTimeout);
+                        manualInputTimeout = null;
+                    }
+                    
+                    // 顯示錯誤
+                    showError(manualError, '無效的格式', true);
+                    
+                    // 1.5秒後重置輸入狀態
+                    setTimeout(() => {
+                        isInputBlocked = false;
+                        clearAllMessages();
+                    }, 1500);
+                    
+                    return true;
+                }
+                
+                return false;
+            }
+            
+            // 初始化
+            setTodayDatePlaceholder();
+            
+            // 切換標籤頁
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    const tabId = tab.getAttribute('data-tab');
+                    
+                    // 清除所有訊息
+                    clearAllMessages();
+                    
+                    // 清除手動輸入計時器
+                    if (manualInputTimeout) {
+                        clearTimeout(manualInputTimeout);
+                        manualInputTimeout = null;
+                    }
+                    
+                    // 解除輸入阻塞
+                    isInputBlocked = false;
+                    
+                    // 更新活動標籤
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tabContents.forEach(tc => tc.classList.remove('active'));
+                    
+                    tab.classList.add('active');
+                    document.getElementById(`${tabId}-tab`).classList.add('active');
+                    
+                    // 如果切換到手動輸入頁面，自動聚焦到輸入框
+                    if (tabId === 'manual') {
+                        setTimeout(() => {
+                            manualInput.focus();
+                        }, 100);
+                    }
+                    
+                    // 如果切換到掃描頁面，自動開啟相機
+                    if (tabId === 'scan' && !cameraActive) {
+                        initCamera();
+                    }
+                    // 如果切換到非掃描頁面，停止相機
+                    else if (tabId !== 'scan' && stream) {
+                        stopCamera();
+                    }
+                    
+                    // 如果切換到歷史頁面，加載歷史記錄
+                    if (tabId === 'history') {
+                        loadHistory();
+                    }
+                });
+            });
+            
+            // 啟動相機
+            startCameraBtn.addEventListener('click', initCamera);
+            
+            // 重試相機權限
+            retryCameraBtn.addEventListener('click', initCamera);
+            
+            // 手動輸入監聽 - 輸入變化時
+            manualInput.addEventListener('input', function() {
+                // 如果輸入被阻塞，直接返回
+                if (isInputBlocked) return;
+                
+                const value = this.value;
+                
+                // 立即檢查輸入長度
+                if (checkInputLengthImmediately()) {
+                    return;
+                }
+                
+                // 清除之前的計時器
+                if (manualInputTimeout) {
+                    clearTimeout(manualInputTimeout);
+                    manualInputTimeout = null;
+                }
+                
+                // 如果輸入包含非數字字符，立即清除並顯示錯誤
+                if (value && !/^\d*$/.test(value)) {
+                    this.value = '';
+                    showError(manualError, '無效的格式', true);
+                    return;
+                }
+                
+                // 如果輸入超過9位，截取前9位並立即檢測
+                if (value.length > 9) {
+                    this.value = value.substring(0, 9);
+                    showError(manualError, '無效的格式', true);
+                    return;
+                }
+                
+                // 如果輸入達到8位，設置0.1秒後處理輸入
+                if (value.length === 8) {
+                    manualInputTimeout = setTimeout(() => {
+                        processManualInput();
+                    }, 100);
+                }
+                // 未達到8位數不進行自動檢測
+            });
+            
+            // 監聽Enter鍵（條碼槍輸入）
+            manualInput.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault(); // 防止表單提交
+                    
+                    // 如果輸入被阻塞，直接返回
+                    if (isInputBlocked) return;
+                    
+                    // 立即檢查輸入長度
+                    if (checkInputLengthImmediately()) {
+                        return;
+                    }
+                    
+                    // 清除計時器
+                    if (manualInputTimeout) {
+                        clearTimeout(manualInputTimeout);
+                        manualInputTimeout = null;
+                    }
+                    
+                    // 处理输入但不清空输入框
+                    processManualInput();
+                }
+            });
+            
+            // 清除歷史記錄
+            clearHistoryBtn.addEventListener('click', () => {
+                if (confirm('確定要清除所有歷史記錄嗎？')) {
+                    localStorage.removeItem('scanHistory');
+                    loadHistory();
+                }
+            });
+            
+            // 初始化相機
+            async function initCamera() {
+                try {
+                    clearAllMessages();
+                    startCameraBtn.disabled = true;
+                    cameraStatus.textContent = "正在啟動相機...";
+                    
+                    // 停止現有的相機流
+                    if (stream) {
+                        stream.getTracks().forEach(track => track.stop());
+                    }
+                    
+                    // 請求相機權限
+                    stream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { 
+                            facingMode: 'environment',
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 }
+                        } 
+                    });
+                    
+                    // 設置視頻源
+                    video.srcObject = stream;
+                    
+                    // 隱藏疊加層和權限幫助
+                    scanOverlay.style.display = 'none';
+                    permissionHelp.style.display = 'none';
+                    
+                    // 更新狀態
+                    cameraActive = true;
+                    cameraStatus.textContent = "相機已啟動";
+                    cameraStatus.style.color = "#4CAF50";
+                    
+                    // 開始掃描
+                    startQRScanning();
+                    
+                } catch (error) {
+                    console.error('相機錯誤:', error);
+                    permissionHelp.style.display = 'block';
+                    cameraStatus.textContent = "相機啟動失敗";
+                    cameraStatus.style.color = "#e74c3c";
+                    
+                    if (error.name === 'NotAllowedError') {
+                        showError(errorMessage, '相機權限已被拒絕', true);
+                    } else if (error.name === 'NotFoundError') {
+                        showError(errorMessage, '未找到可用的相機', true);
+                    } else {
+                        showError(errorMessage, `無法啟動相機: ${error.message}`, true);
+                    }
+                } finally {
+                    startCameraBtn.disabled = false;
+                }
+            }
+            
+            // 停止相機
+            function stopCamera() {
+                cameraActive = false;
+                clearInterval(scanInterval);
+                
+                if (stream) {
+                    stream.getTracks().forEach(track => track.stop());
+                    stream = null;
+                }
+                
+                video.srcObject = null;
+                scanOverlay.style.display = 'flex';
+                cameraStatus.textContent = "相機未啟動";
+                cameraStatus.style.color = "#6a11cb";
+            }
+            
+            // 開始QR掃描
+            function startQRScanning() {
+                // 清除之前的掃描間隔
+                if (scanInterval) {
+                    clearInterval(scanInterval);
+                }
+                
+                // 設置掃描間隔為200毫秒
+                scanInterval = setInterval(() => {
+                    if (cameraActive && video.readyState === video.HAVE_ENOUGH_DATA) {
+                        // 設置canvas尺寸與視頻相同
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        
+                        // 繪製當前視頻幀到canvas
+                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                        
+                        // 獲取圖像數據
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        
+                        // 使用jsQR解碼QR碼，增加嘗試反轉的選項
+                        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+                            inversionAttempts: "attemptBoth",
+                        });
+                        
+                        // 如果檢測到QR碼
+                        if (code) {
+                            processScannedCode(code.data);
+                        }
+                    }
+                }, 200);
+            }
+            
+            // 處理掃描到的代碼
+            function processScannedCode(data) {
+                const currentTime = new Date().getTime();
+                
+                // 如果正在顯示錯誤訊息，則不處理新的掃描
+                if (isShowingError && currentTime - lastProcessedTime < 1500) {
+                    return;
+                }
+                
+                // 檢查是否為8位數字
+                if (!/^\d{8}$/.test(data)) {
+                    // 立即顯示錯誤
+                    showError(errorMessage, '無效的格式', false);
+                    lastScannedCode = '';
+                    lastProcessedTime = currentTime;
+                    return;
+                }
+                
+                // 如果是新條碼，或者重複條碼但超過1.5秒，則處理
+                if (data !== lastScannedCode || currentTime - lastProcessedTime > 1500) {
+                    lastScannedCode = data;
+                    lastProcessedTime = currentTime;
+                    processDate(data, errorMessage, false);
+                }
+            }
+            
+            // 處理日期
+            function processDate(dateString, errorElement, isManual) {
+                // 清除之前的計時器
+                if (resultTimeout) {
+                    clearTimeout(resultTimeout);
+                }
+                if (errorTimeout) {
+                    clearTimeout(errorTimeout);
+                }
+                
+                // 驗證日期格式和有效性（包括閏年檢查）
+                const validation = isValidDate(dateString);
+                if (!validation.isValid) {
+                    showError(errorElement, validation.message, isManual);
+                    return;
+                }
+                
+                // 解析日期
+                const year = parseInt(dateString.substring(0, 4));
+                const month = parseInt(dateString.substring(4, 6)) - 1;
+                const day = parseInt(dateString.substring(6, 8));
+                
+                const inputDate = new Date(year, month, day);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                
+                // 計算天數差異
+                const diffTime = inputDate.getTime() - today.getTime();
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                
+                // 確定狀態
+                let status, statusClass;
+                if (diffDays < 0) {
+                    status = "已過期";
+                    statusClass = "expired";
+                } else if (diffDays === 0) {
+                    status = "今天到期";
+                    statusClass = "today";
+                } else {
+                    status = "尚未過期";
+                    statusClass = "future";
+                }
+                
+                // 顯示結果
+                statusText.textContent = status;
+                statusText.className = `status ${statusClass}`;
+                
+                const dateFormatted = `${year}年${month + 1}月${day}日`;
+                if (diffDays < 0) {
+                    daysText.textContent = `${dateFormatted} 已過期 ${Math.abs(diffDays)} 天`;
+                } else if (diffDays === 0) {
+                    daysText.textContent = `${dateFormatted} 今天到期`;
+                } else {
+                    daysText.textContent = `${dateFormatted} 剩餘 ${diffDays} 天`;
+                }
+                
+                resultDiv.style.display = 'block';
+                
+                // 1.5秒後自動隱藏結果
+                resultTimeout = setTimeout(() => {
+                    resultDiv.style.display = 'none';
+                }, 1500);
+                
+                // 保存到歷史記錄
+                saveToHistory(dateString, status, statusClass, diffDays, dateFormatted);
+            }
+            
+            // 保存到歷史記錄
+            function saveToHistory(dateString, status, statusClass, diffDays, dateFormatted) {
+                let history = JSON.parse(localStorage.getItem('scanHistory') || '[]');
+                
+                // 添加新記錄
+                history.unshift({
+                    date: dateString,
+                    dateFormatted: dateFormatted,
+                    status: status,
+                    statusClass: statusClass,
+                    diffDays: diffDays,
+                    timestamp: new Date().toISOString()
+                });
+                
+                // 限制歷史記錄數量
+                if (history.length > 10) {
+                    history = history.slice(0, 10);
+                }
+                
+                localStorage.setItem('scanHistory', JSON.stringify(history));
+                
+                // 更新歷史列表
+                loadHistory();
+            }
+            
+            // 加載歷史記錄
+            function loadHistory() {
+                const history = JSON.parse(localStorage.getItem('scanHistory') || '[]');
+                
+                if (history.length === 0) {
+                    historyList.innerHTML = '<p style="text-align: center; padding: 20px;">暫無歷史記錄</p>';
+                    return;
+                }
+                
+                historyList.innerHTML = '';
+                
+                history.forEach(item => {
+                    const historyItem = document.createElement('div');
+                    historyItem.className = 'history-item';
+                    
+                    const timeFormatted = new Date(item.timestamp).toLocaleString('zh-TW');
+                    
+                    let daysText = '';
+                    if (item.diffDays < 0) {
+                        daysText = `已過期 ${Math.abs(item.diffDays)} 天`;
+                    } else if (item.diffDays === 0) {
+                        daysText = '今天到期';
+                    } else {
+                        daysText = `剩餘 ${item.diffDays} 天`;
+                    }
+                    
+                    historyItem.innerHTML = `
+                        <div>
+                            <div class="history-date">${item.dateFormatted}</div>
+                            <div>${timeFormatted}</div>
+                        </div>
+                        <div>
+                            <div class="history-status history-${item.statusClass}">${item.status}</div>
+                            <div>${daysText}</div>
+                        </div>
+                    `;
+                    
+                    historyList.appendChild(historyItem);
+                });
+            }
+            
+            // 顯示錯誤
+            function showError(element, message, isManual) {
+                // 清除之前的計時器
+                if (errorTimeout) {
+                    clearTimeout(errorTimeout);
+                }
+                if (clearInputTimeout) {
+                    clearTimeout(clearInputTimeout);
+                }
+                
+                element.textContent = message;
+                element.style.display = 'block';
+                isShowingError = true;
+                
+                // 如果是手動輸入且顯示了無效的格式，0.5秒後清除輸入框
+                if (isManual && message === '無效的格式') {
+                    clearInputTimeout = setTimeout(() => {
+                        // 檢查是否仍然是錯誤狀態
+                        if (isShowingError) {
+                            manualInput.value = '';
+                            // 無縫重新聚焦
+                            setTimeout(() => {
+                                manualInput.focus();
+                            }, 10);
+                        }
+                    }, 500);
+                }
+                
+                // 1.5秒後自動隱藏錯誤消息
+                errorTimeout = setTimeout(() => {
+                    element.style.display = 'none';
+                    isShowingError = false;
+                }, 1500);
+            }
+            
+            // 嘗試自動啟動相機
+            setTimeout(() => {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    initCamera();
+                }
+                setTodayDatePlaceholder();
+            }, 500);
+        });
+    </script>
+</body>
+</html>
